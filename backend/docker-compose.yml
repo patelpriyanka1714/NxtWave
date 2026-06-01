@@ -1,0 +1,69 @@
+version: '3.9'
+
+services:
+  api:
+    build:
+      context: .
+      target: production
+    container_name: task-tracker-api
+    ports:
+      - '3000:3000'
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      DATABASE_URL: mongodb://mongodb:27017/tasktracker
+      REDIS_URL: redis://redis:6379
+      JWT_ACCESS_SECRET: super-secret-access-key-change-in-production-32chars
+      JWT_REFRESH_SECRET: super-secret-refresh-key-change-in-production-32chars
+      JWT_ACCESS_EXPIRES_IN: 15m
+      JWT_REFRESH_EXPIRES_IN: 7d
+      BCRYPT_ROUNDS: 10
+      RATE_LIMIT_WINDOW_MS: 900000
+      RATE_LIMIT_MAX: 100
+      CACHE_TTL_SECONDS: 300
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - task-network
+
+  mongodb:
+    image: mongo:7
+    container_name: task-tracker-mongodb
+    ports:
+      - '27017:27017'
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test: ['CMD', 'mongosh', '--eval', 'db.adminCommand("ping")']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - task-network
+
+  redis:
+    image: redis:7-alpine
+    container_name: task-tracker-redis
+    ports:
+      - '6379:6379'
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      - task-network
+
+volumes:
+  mongo_data:
+  redis_data:
+
+networks:
+  task-network:
+    driver: bridge
